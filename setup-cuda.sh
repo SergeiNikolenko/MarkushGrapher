@@ -4,16 +4,18 @@
 # Usage:
 #   bash setup-cuda.sh
 #
-# Creates TWO virtual environments:
+# Creates THREE virtual environments:
 #   - chemicalocr-env  : vllm + stock transformers (fast ChemicalOCR on GPU)
 #   - markushgrapher-env: custom transformers fork  (MarkushGrapher model inference)
+#   - decimer-env       : TensorFlow-based DECIMER Segmentation
 #
-# Why two environments?
+# Why separate environments?
 #   vllm >= 0.6.x requires tokenizers >= 0.19, but the custom transformers fork
 #   (which contains the MarkushGrapher model class) requires tokenizers < 0.14.
 #   These ranges do not overlap, so a single environment cannot satisfy both.
-#   The two inference stages are already separate processes communicating via
-#   HuggingFace dataset files on disk, so using two envs is a clean fit.
+#   DECIMER uses a TensorFlow-based stack and is kept separate for the same
+#   reason. The inference stages communicate through files on disk, so separate
+#   environments are a clean fit.
 #
 # After setup, run inference with:
 #   bash scripts/inference/inference.sh ./data/images
@@ -42,7 +44,7 @@ fi
 # Environment A: chemicalocr-env
 # vllm + stock transformers — no custom fork needed here
 # ---------------------------------------------------------------------------
-echo "[1/6] Setting up chemicalocr-env (vllm + stock transformers)..."
+echo "[1/7] Setting up chemicalocr-env (vllm + stock transformers)..."
 if [ ! -d "chemicalocr-env" ]; then
     uv venv --python 3.10 chemicalocr-env
 fi
@@ -71,7 +73,7 @@ echo ""
 # Environment B: markushgrapher-env
 # Custom transformers fork — same as setup.sh (no vllm)
 # ---------------------------------------------------------------------------
-echo "[2/6] Setting up markushgrapher-env (custom transformers fork)..."
+echo "[2/7] Setting up markushgrapher-env (custom transformers fork)..."
 if [ ! -d "markushgrapher-env" ]; then
     uv venv --python 3.10 markushgrapher-env
 fi
@@ -80,7 +82,7 @@ UV_PIP_B="uv pip install --python markushgrapher-env/bin/python"
 
 $UV_PIP_B -e . -q
 
-echo "[3/6] Installing transformers fork and MolScribe..."
+echo "[3/7] Installing transformers fork and MolScribe..."
 if [ ! -d "external/transformers" ]; then
     git clone --quiet https://github.com/lucas-morin/transformers.git ./external/transformers
 fi
@@ -89,7 +91,7 @@ if [ ! -d "external/MolScribe" ]; then
 fi
 $UV_PIP_B -e ./external/MolScribe --no-deps -q
 
-echo "[4/6] Pinning numpy<2, pyonmttok==1.37.1, OpenNMT-py==2.2.0..."
+echo "[4/7] Pinning numpy<2, pyonmttok==1.37.1, OpenNMT-py==2.2.0..."
 $UV_PIP_B "numpy<2" "pyonmttok==1.37.1" "OpenNMT-py==2.2.0" -q
 # Reinstall the transformers fork last so it wins over anything pulled above
 $UV_PIP_B -e ./external/transformers -q
@@ -98,19 +100,31 @@ echo "       markushgrapher-env ready."
 echo ""
 
 # ---------------------------------------------------------------------------
+# Environment C: decimer-env
+# TensorFlow-based chemical structure segmentation
+# ---------------------------------------------------------------------------
+echo "[5/7] Setting up decimer-env (DECIMER Segmentation)..."
+if [ ! -d "decimer-env" ]; then
+    uv venv --python 3.10 decimer-env
+fi
+UV_PIP_C="uv pip install --python decimer-env/bin/python"
+$UV_PIP_C -e ./external/DECIMER-Image-Segmentation -q
+echo "       decimer-env ready."
+echo ""
+
+# ---------------------------------------------------------------------------
 # Download model weights (shared)
 # ---------------------------------------------------------------------------
-echo "[5/6] Downloading model weights..."
-source markushgrapher-env/bin/activate
+echo "[6/7] Downloading model weights..."
 
 if [ ! -d "models/markushgrapher-2" ]; then
-    huggingface-cli download docling-project/MarkushGrapher-2 --local-dir ./models/markushgrapher-2
+    markushgrapher-env/bin/huggingface-cli download docling-project/MarkushGrapher-2 --local-dir ./models/markushgrapher-2
 else
     echo "       MarkushGrapher-2 weights already downloaded."
 fi
 
 if [ ! -d "models/chemicalocr" ]; then
-    huggingface-cli download docling-project/ChemicalOCR --local-dir ./models/chemicalocr
+    markushgrapher-env/bin/huggingface-cli download docling-project/ChemicalOCR --local-dir ./models/chemicalocr
 else
     echo "       ChemicalOCR weights already downloaded."
 fi
@@ -123,10 +137,8 @@ else
     echo "       MolScribe weights already downloaded."
 fi
 
-deactivate
-
 echo ""
-echo "[6/6] Done."
+echo "[7/7] Done."
 echo ""
 echo "=== CUDA Setup complete ==="
 echo ""
@@ -136,3 +148,4 @@ echo ""
 echo "The inference script automatically uses:"
 echo "  chemicalocr-env  for ChemicalOCR (vllm on GPU)"
 echo "  markushgrapher-env for MarkushGrapher inference (GPU)"
+echo "  decimer-env for DECIMER Segmentation"

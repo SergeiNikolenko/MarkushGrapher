@@ -67,33 +67,42 @@ On Apple Silicon, ChemicalOCR uses [mlx-vlm](https://github.com/Blaizzy/mlx-vlm)
 
 1. Create a virtual environment (requires Python 3.10):
 ```bash
-python3.10 -m venv markushgrapher-env
+uv venv --python python3.10 markushgrapher-env
 source markushgrapher-env/bin/activate
 ```
 
 2. Install MarkushGrapher:
 ```bash
-PIP_USE_PEP517=0 pip install -e .
+uv pip install -e .
 ```
 
 3. Install the [transformers fork](https://github.com/lucas-morin/transformers) (contains the MarkushGrapher architecture, built on UDOP):
 ```bash
 git clone https://github.com/lucas-morin/transformers.git ./external/transformers
-pip install -e ./external/transformers
+uv pip install -e ./external/transformers
 ```
 
 4. Install the [MolScribe fork](https://github.com/lucas-morin/MolScribe.git) (minor fixes for albumentations compatibility):
 ```bash
 git clone https://github.com/lucas-morin/MolScribe.git ./external/MolScribe
-pip install -e ./external/MolScribe --no-deps
+uv pip install -e ./external/MolScribe --no-deps
 ```
 
-5. **(Apple Silicon only)** For fast ChemicalOCR inference on Mac, install [mlx-vlm](https://github.com/Blaizzy/mlx-vlm):
+5. Install DECIMER Segmentation in a separate environment:
 ```bash
-pip install mlx-vlm
+uv venv --python python3.10 decimer-env
+source decimer-env/bin/activate
+uv pip install -e ./external/DECIMER-Image-Segmentation
+deactivate
+source markushgrapher-env/bin/activate
 ```
 
-6. Download model weights:
+6. **(Apple Silicon only)** For fast ChemicalOCR inference on Mac, install [mlx-vlm](https://github.com/Blaizzy/mlx-vlm):
+```bash
+uv pip install mlx-vlm
+```
+
+7. Download model weights:
 ```bash
 huggingface-cli download docling-project/MarkushGrapher-2 --local-dir ./models/markushgrapher-2
 huggingface-cli download docling-project/ChemicalOCR --local-dir ./models/chemicalocr
@@ -170,6 +179,13 @@ CHEMICALOCR_PYTHON=/path/to/python MARKUSHGRAPHER_PYTHON=/path/to/python \
 ```
 
 > **Note:** ChemicalOCR produces reliable results on NVIDIA GPU (vllm) and Apple Silicon (mlx-vlm). The CPU/transformers fallback is available but slow and not recommended for production use.
+
+### Structure Segmentation
+
+DECIMER Segmentation is vendored under `external/DECIMER-Image-Segmentation`
+and installed into a separate `decimer-env` by the setup scripts using `uv`.
+This keeps its TensorFlow dependencies isolated from the MarkushGrapher and
+ChemicalOCR environments.
 
 ### Step by Step
 

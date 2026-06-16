@@ -23,6 +23,7 @@ Thumbs.db
 venv/
 markushgrapher-env/
 chemicalocr-env/
+decimer-env/
 
 # Data & models (downloaded separately)
 data/hf/
@@ -31,7 +32,10 @@ data/evaluation/
 data/predictions/
 data/visualization/
 models/
-external/
+external/*
+!external/.gitignore
+!external/DECIMER-Image-Segmentation/
+!external/DECIMER-Image-Segmentation/**
 
 # Bundled stock transformers for ChemicalOCR (installed via pip install --target)
 markushgrapher/ocr/_hf_transformers/
